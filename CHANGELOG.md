@@ -2,6 +2,17 @@
 All notable changes to this project will be documented in this file.
 =========
 
+## [Unreleased]
+
+These fixes change the output of some existing calls.
+
+- fix: Models in a mixed list or relationship no longer affect each other's `serialize_only` and `serialize_rules`. Fields hidden or exposed by a sibling's rules may appear or disappear
+- fix: `serialize_collection` uses the options of each item's model (formats, `serialize_columns`, etc.) instead of the first item's
+- fix: Apply a model's `serialize_columns` when it is nested, including to its JSON columns and to related models that do not define the same key
+- fix: Passing `serialize_columns` to `to_dict()` or `serialize_collection()` overrides matching keys only and no longer drops the model's other serializers
+- fix: Rules match keys that contain hyphens, e.g. `-meta.api-key`. Only the leading `-` marks a negative rule; hyphens elsewhere are no longer removed
+
+
 ## [1.6.2] - 2026-01-13
 
 - fix: Improve performance up to 50%

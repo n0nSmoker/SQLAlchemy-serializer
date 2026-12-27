@@ -60,7 +60,7 @@ class Rule:
 
     def __init__(self, rule: str):
         self.is_negative = rule.startswith(self.NEGATION)
-        rule = rule.replace(self.NEGATION, "")
+        rule = rule.removeprefix(self.NEGATION)  # Keys may contain hyphens
         self.keys = rule.split(self.DELIM)
 
     def __repr__(self):

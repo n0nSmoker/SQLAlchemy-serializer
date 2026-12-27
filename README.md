@@ -162,6 +162,8 @@ Custom serializers in `serialize_columns` replace normal serialization for match
 
 Class-level `serialize_columns` apply whenever that model is serialized, including nested relationships and `serialize_collection`. A `serialize_columns` argument passed to `to_dict()` or `serialize_collection()` overrides matching keys. Serializers for keys not named in the call still come from the model.
 
+A model's `serialize_columns` also apply to matching keys inside its JSON columns and related models. If a related model defines its own serializer for the same key, that one is used.
+
 If you want to define schema for all instances of particular SQLAlchemy model,
 add serialize properties to model definition:
 ```python
