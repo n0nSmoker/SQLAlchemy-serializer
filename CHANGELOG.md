@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 =========
 
-## [Unreleased]
+## [1.7.0] - 2026-12-27
 
 These fixes change the output of some existing calls.
 
