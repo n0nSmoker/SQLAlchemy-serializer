@@ -435,7 +435,7 @@ To keep `datetimes` consistent it is better to store it in the database normaliz
 But when you return response, sometimes (mostly in web, mobile applications can do it themselves)
 you need to convert all `datetimes` to user's timezone.
 So you need to tell serializer what timezone to use.
-There are two ways to do it:
+There are two ways to do it (the examples use `pytz`, which is not installed with this library: `pip install pytz`):
 -  The simplest one is to pass timezone directly as an argument for `to_dict` function
 ```python
 import pytz

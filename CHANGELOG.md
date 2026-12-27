@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file.
 =========
 
+## [1.8.0] - 2026-12-27
+
+- chore: Remove `psycopg2-binary` and `pytz` from runtime dependencies. The library does not use them; if your project does, add them to its own dependencies
+- chore: Update locked dependencies and test against SQLAlchemy 2.1
+
+
 ## [1.7.0] - 2026-12-27
 
 These fixes change the output of some existing calls.
