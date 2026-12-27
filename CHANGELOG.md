@@ -11,6 +11,12 @@ These fixes change the output of some existing calls.
 - fix: Apply a model's `serialize_columns` when it is nested, including to its JSON columns and to related models that do not define the same key
 - fix: Passing `serialize_columns` to `to_dict()` or `serialize_collection()` overrides matching keys only and no longer drops the model's other serializers
 - fix: Rules match keys that contain hyphens, e.g. `-meta.api-key`. Only the leading `-` marks a negative rule; hyphens elsewhere are no longer removed
+- fix: `serialize_collection` applies `only` and `rules` to every item when they are passed as iterators
+- fix: `serialize_collection` raises `TypeError` for unknown arguments and extra positional ones instead of ignoring them
+- fix: `serialize_collection` skips items that cannot be serialized instead of returning an internal placeholder
+- docs: Warn against passing user input to `only` and `rules`
+- chore: Remove `setuptools` from runtime dependencies, require `setuptools>=84.1.0` for building
+- chore: Update locked test dependencies with known vulnerabilities (`certifi`, `idna`, `urllib3`)
 
 
 ## [1.6.2] - 2026-01-13

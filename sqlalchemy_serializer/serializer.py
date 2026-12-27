@@ -424,32 +424,62 @@ def get_type(value) -> str:
     return type(value).__name__
 
 
-def serialize_collection(iterable: t.Iterable, *args, **kwargs) -> list:
+def serialize_collection(
+    iterable: t.Iterable,
+    only=(),
+    rules=(),
+    *,
+    date_format=None,
+    datetime_format=None,
+    time_format=None,
+    tzinfo=None,
+    decimal_format=None,
+    serialize_types=None,
+    exclude_values=None,
+    max_serialization_depth=None,
+    serialize_columns=None,
+) -> list:
     """Serialize a collection of model instances.
 
     Each item uses its own serializer options, matching ``item.to_dict()``.
     Call arguments override matching keys. A Serializer is reused for items of
     the same class while their options stay the same.
+    Items that cannot be serialized or are excluded by ``exclude_values`` are skipped.
+
+    See ``SerializerMixin.to_dict`` for the description of the arguments.
     """
     iterable = list(iterable)
     if not iterable:
         return []
 
-    only = kwargs.get("only", args[0] if len(args) > 0 else ())
-    rules = kwargs.get("rules", args[1] if len(args) > 1 else ())
-    if kwargs.get("exclude_values"):
-        # May be a one-shot iterator, but several serializers need it
-        kwargs["exclude_values"] = set(kwargs["exclude_values"])
+    # These may be one-shot iterators, but they are needed for every item
+    only = tuple(only or ())
+    rules = tuple(rules or ())
+    if exclude_values:
+        exclude_values = set(exclude_values)
+
     serializers: dict[type, tuple[Serializer, dict]] = {}
     result = []
     for item in iterable:
         owner = item if isinstance(item, SerializerMixin) else iterable[0]
-        options = owner._get_serializer_options(**kwargs)
+        options = owner._get_serializer_options(
+            date_format=date_format,
+            datetime_format=datetime_format,
+            time_format=time_format,
+            decimal_format=decimal_format,
+            tzinfo=tzinfo,
+            serialize_types=serialize_types,
+            exclude_values=exclude_values,
+            max_serialization_depth=max_serialization_depth,
+            serialize_columns=serialize_columns,
+        )
         serializer = _cached_serializer(serializers, type(owner), options)
         # Set for every item, since instances may override class-level serializers
         serializer.model_columns = owner.serialize_columns or {}
         serializer.schema.update(only=only, extend=rules)
-        result.append(serializer.serialize(item))
+        serialized = serializer.serialize(item)
+        if serialized is not _UNSPECIFIED:
+            result.append(serialized)
 
     return result
 

@@ -98,6 +98,16 @@ result = item.to_dict(rules=('non_sql_field', 'method'))
 **Note** that method or a function should have no arguments except ***self***,
 in order to let serializer call it without hesitation.
 
+**Warning:** never pass user input (e.g. a `?fields=` query parameter) to ***only*** or ***rules*** directly.
+A positive rule can read any attribute of the model and its related models, and **calls** it if it is a method without required arguments.
+Check the input against a list of allowed fields first:
+```python
+ALLOWED_FIELDS = {'id', 'name'}
+fields = [f for f in requested_fields if f in ALLOWED_FIELDS]
+# An empty `only` means "all fields", so handle it explicitly
+result = item.to_dict(only=fields) if fields else {}
+```
+
 If you want to get exact fields:
 ```python
 
@@ -461,6 +471,8 @@ response = serialize_collection(Category.query.all(), **some_params)
 
 ```
 Each item is serialized with its own model defaults, same as calling `to_dict()` on that item.
+Items that cannot be serialized are skipped. Unknown arguments raise `TypeError`, and all arguments except `only` and `rules` must be passed by name.
+
 # Troubleshooting
 
 ## Max recursion
