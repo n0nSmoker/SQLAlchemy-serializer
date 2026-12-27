@@ -35,6 +35,16 @@ class Tree(defaultdict):
                 continue  # Exclude leaves
             tree.to_strict()
 
+    def copy(self) -> "Tree":
+        copied = Tree(
+            to_include=self.to_include,
+            to_exclude=self.to_exclude,
+            is_greedy=self.is_greedy,
+        )
+        for key, subtree in self.items():
+            copied[key] = subtree.copy()
+        return copied
+
     def __repr__(self) -> str:
         include = f"to_include={self.to_include}"
         exclude = f"to_exclude={self.to_exclude}"
@@ -130,6 +140,10 @@ class Schema:
 
     def fork(self, key: str) -> "Schema":
         return Schema(tree=self._tree[key])
+
+    def copy(self) -> "Schema":
+        """Return an independent copy of this schema."""
+        return Schema(tree=self._tree.copy())
 
     def reset(self):
         """Reset schema to initial empty state for reuse."""

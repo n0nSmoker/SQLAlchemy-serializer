@@ -234,6 +234,19 @@ def test_fork_method(args, new_args, is_greedy):
     assert forked.is_greedy is is_greedy
 
 
+def test_copy_is_independent():
+    schema = Schema()
+    schema.update(only=("key", "other"))
+    copied = schema.copy()
+
+    copied.update(extend=("-other",))
+
+    assert schema.is_included("other")
+    assert copied.is_included("key")
+    assert not copied.is_greedy
+    assert schema.is_included("key")
+
+
 def check_rule(text: str, tree: Tree) -> Tree:
     """Checks that the rule is correctly stored in the tree
     and returns the leaf

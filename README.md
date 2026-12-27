@@ -160,6 +160,8 @@ result = item.to_dict()
 ```
 Custom serializers in `serialize_columns` replace normal serialization for matching columns. The custom serializer function receives the field value and should return the serialized result.
 
+Class-level `serialize_columns` apply whenever that model is serialized, including nested relationships and `serialize_collection`. A `serialize_columns` argument passed to `to_dict()` or `serialize_collection()` overrides matching keys. Serializers for keys not named in the call still come from the model.
+
 If you want to define schema for all instances of particular SQLAlchemy model,
 add serialize properties to model definition:
 ```python
@@ -175,6 +177,8 @@ result = item.to_dict()
 ```
 So the `result` in this case will be `{'somefield': [{'id': some_id}]}`
 ***serialize_only***, ***serialize_rules***, ***exclude_values***, and ***serialize_columns*** work the same way as ***to_dict*** arguments
+
+Each model uses its own `serialize_only` and `serialize_rules`, even when a list or relationship contains instances of different classes.
 
 
 # Advanced usage
@@ -454,6 +458,7 @@ from sqlalchemy_serializer import serialize_collection
 response = serialize_collection(Category.query.all(), **some_params)
 
 ```
+Each item is serialized with its own model defaults, same as calling `to_dict()` on that item.
 # Troubleshooting
 
 ## Max recursion

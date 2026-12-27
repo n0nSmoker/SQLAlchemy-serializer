@@ -142,12 +142,14 @@ class SerializerMixin:
             serialize_columns=serialize_columns,
         )
         s = Serializer(**options)
+        s.call_columns = serialize_columns or {}
         return s(self, only=only, extend=rules)  # type: ignore
 
 
 Options = namedtuple(
     "Options",
-    "date_format datetime_format time_format decimal_format tzinfo serialize_types exclude_values max_serialization_depth serialize_columns",  # noqa: E501
+    "date_format datetime_format time_format decimal_format tzinfo serialize_types "
+    "exclude_values max_serialization_depth serialize_columns",
 )
 
 
@@ -184,6 +186,10 @@ class Serializer:
         self.init_callbacks()
 
         self.schema = Schema()
+        # Call-level serializers win over model defaults for matching keys
+        self.call_columns: dict = {}
+        # Serializers declared by the model currently being serialized
+        self.model_columns: dict = {}
 
     def __call__(self, value, only=(), extend=()):
         """Serialization starts here
@@ -279,6 +285,7 @@ class Serializer:
         serializer = Serializer(**self.opts._asdict())
         serializer.set_serialization_depth(self.serialization_depth + 1)
         serializer.schema = self.schema.fork(key=key)
+        serializer.call_columns = self.call_columns
 
         logger.debug("Fork serializer for key:%s", key)
         return serializer
@@ -321,9 +328,8 @@ class Serializer:
 
     def serialize_with_fork(self, value, key):
         """Serialize value with a forked serializer"""
-        # Check if there's a custom serializer for this column
-        if self.opts.serialize_columns and key in self.opts.serialize_columns:
-            custom_serializer = self.opts.serialize_columns[key]
+        custom_serializer = self._column_serializer(key)
+        if custom_serializer is not None:
             logger.debug("Apply custom serializer for key:%s", key)
             return custom_serializer(value)
 
@@ -362,9 +368,34 @@ class Serializer:
                 logger.debug("Skip key:%s of dict", k)
         return res
 
-    def serialize_model(self, value) -> dict:
-        self.schema.update(only=value.serialize_only, extend=value.serialize_rules)
+    def _column_serializer(self, key: str):
+        """Return the custom serializer for a column, if any.
 
+        Priority: call argument, then the current model, then inherited options.
+        """
+        if key in self.call_columns:
+            return self.call_columns[key]
+        if key in self.model_columns:
+            return self.model_columns[key]
+        columns = self.opts.serialize_columns or {}
+        if key in columns:
+            return columns[key]
+        return None
+
+    def serialize_model(self, value) -> dict:
+        previous_schema = self.schema
+        previous_columns = self.model_columns
+        if value.serialize_only or value.serialize_rules:
+            self.schema = previous_schema.copy()
+        self.schema.update(only=value.serialize_only, extend=value.serialize_rules)
+        self.model_columns = value.serialize_columns or {}
+        try:
+            return self._collect_model_fields(value)
+        finally:
+            self.schema = previous_schema
+            self.model_columns = previous_columns
+
+    def _collect_model_fields(self, value) -> dict:
         res = {}
         keys = self.schema.keys
         if self.schema.is_greedy:
@@ -382,7 +413,6 @@ class Serializer:
                 result = self.serialize(value=v, key=k)
                 if result is not _UNSPECIFIED:
                     res[k] = result
-
             else:
                 logger.debug("Skip key:%s of model:%s", k, get_type(value))
         return res
@@ -397,39 +427,45 @@ def get_type(value) -> str:
 
 
 def serialize_collection(iterable: t.Iterable, *args, **kwargs) -> list:
-    """Serialize a collection of model instances efficiently by reusing a single Serializer.
+    """Serialize a collection of model instances.
 
-    This optimized version creates a single Serializer instance and reuses it for all items,
-    eliminating redundant object creation overhead for large collections.
+    Each item uses its own serializer options, matching ``item.to_dict()``.
+    Call arguments override matching keys. A Serializer is reused for items of
+    the same class while their options stay the same.
     """
-    iterable = list(iterable)  # Convert to list to allow multiple passes
+    iterable = list(iterable)
     if not iterable:
         return []
 
-    # Get options from first item to create a shared Serializer
-    first_item = iterable[0]
-    options = first_item._get_serializer_options(**kwargs)
-
-    # Extract only and rules from kwargs or positional args
-    # to_dict accepts only and rules as positional args, so handle both cases
     only = kwargs.get("only", args[0] if len(args) > 0 else ())
     rules = kwargs.get("rules", args[1] if len(args) > 1 else ())
-
-    # Create a single Serializer instance to reuse for all items
-    serializer = Serializer(**options)
-
-    # Serialize each item using the shared Serializer
+    call_columns = kwargs.get("serialize_columns") or {}
+    serializers: dict[type, tuple[Serializer, dict]] = {}
     result = []
     for item in iterable:
-        # Reset and update schema for this item (reuse instead of creating new)
-        serializer.schema.reset()
+        owner = item if isinstance(item, SerializerMixin) else iterable[0]
+        options = owner._get_serializer_options(**kwargs)
+        serializer = _cached_serializer(serializers, type(owner), options, call_columns)
         serializer.schema.update(only=only, extend=rules)
-
-        # Serialize the item - serialize_model will update the schema again
-        # with item.serialize_only and item.serialize_rules, which matches
-        # the original behavior where __call__ updates schema, then serialize_model
-        # updates it again
-        serialized = serializer.serialize(item)
-        result.append(serialized)
+        result.append(serializer.serialize(item))
 
     return result
+
+
+def _cached_serializer(
+    serializers: dict[type, tuple[Serializer, dict]],
+    cls: type,
+    options: dict,
+    call_columns: dict,
+) -> Serializer:
+    cached = serializers.get(cls)
+    if cached is not None and cached[1] == options:
+        serializer = cached[0]
+        serializer.schema.reset()
+        serializer.set_serialization_depth(0)
+        return serializer
+
+    serializer = Serializer(**options)
+    serializer.call_columns = call_columns
+    serializers[cls] = (serializer, options)
+    return serializer
